@@ -2,7 +2,7 @@
 
 A dashboard row for the lights of [MoLight](https://github.com/jharris4/molight), a custom integration for Home Assistant. It shows what a light is doing, with a live countdown, or why it last turned on or off.
 
-<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row.png" width="404" alt="An entities card with five lights. Kitchen: Off in 12 min, 80%. Reading Lamp: Occupied, 40%. String Lights: On until 11:30 PM, 100%. Hallway: Auto-on. Garden: On at 8:00 PM.">
+<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row.png" width="404" alt="An entities card with five lights. Kitchen: Off in 12 min, 80%, with a +30m button. Reading Lamp: Occupied, 40%. String Lights: On until 11:30 PM, 100%. Hallway: Auto-on. Garden: On at 8:00 PM.">
 
 **This is an early version.** It is one entity row so far, and its wording and options can still change.
 
@@ -10,7 +10,7 @@ The row looks like Home Assistant's own light row: icon, name, toggle, and a tap
 
 ## Install
 
-You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times and the reasons a light turned off need the MoLight release after 2.2.0.
+You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times and the reasons a light turned off, and the button that adds time, need the MoLight release after 2.2.0.
 
 1. In Home Assistant, go to **Settings → Marketplace** and select **Add from link**. It asks you to connect GitHub if you have not yet.
 2. Enter `https://github.com/jharris4/lovelace-molight` and select **Add**.
@@ -38,6 +38,7 @@ title: Lights
 entities:
   - type: custom:molight-entity-row
     entity: light.kitchen
+    extend: 30
   - type: custom:molight-entity-row
     entity: light.hallway
     info: reason
@@ -47,6 +48,9 @@ entities:
 |---|---|---|
 | `info` | `status`: what the light is doing. `reason`: why it last turned on or off, and how long ago | `status` |
 | `show_brightness` | `true` or `false`: the percentage beside the toggle | `true` |
+| `extend` | Whole minutes, 1 to 1440: shows a button that adds this much time to the turn-off timer, such as "+30m" | no button |
+
+The button shows while a timer is running, so with a line such as "Off in 3 min", "Standby in 3 min" or "Turning off in 20 s". During the warning before the light turns off, it cancels the warning and the timer runs for that long from now. It needs `info: status`.
 
 The usual row options work too, such as `name`, `icon` and `tap_action`.
 

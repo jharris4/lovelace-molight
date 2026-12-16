@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { clockFormat, rowText, type ClockFormat, type RowOptions } from "../src/row-text.ts";
+import {
+  clockFormat,
+  extendButton,
+  rowText,
+  type ClockFormat,
+  type RowOptions,
+} from "../src/row-text.ts";
 
 // Tuesday, December 15, 2026, 6:00 PM in Toronto.
 const NOW = Date.parse("2026-12-15T18:00:00-05:00");
@@ -280,6 +286,52 @@ describe("countdown", () => {
     test(`${ms} ms left`, () =>
       assert.deepEqual(left(ms), { line, refreshIn, brightness: "" }));
   }
+});
+
+describe("the button that adds time", () => {
+  const ACTION = { molight: { extend_timer: {} } };
+  const button = (
+    attributes: Attributes,
+    { state = "on", options = { extend: 30 } as Partial<RowOptions>, services = ACTION as object } = {},
+  ) =>
+    extendButton(
+      { state, attributes },
+      { info: "status", show_brightness: true, ...options },
+      services as Record<string, Record<string, unknown>>,
+    );
+  const finishes_at = at(3 * MINUTE);
+  const running = { molight_state: "countdown", finishes_at };
+
+  const labels: [number, string, string][] = [
+    [1, "+1m", "Add 1 minute"],
+    [30, "+30m", "Add 30 minutes"],
+    [60, "+1h", "Add 1 hour"],
+    [61, "+1h 1m", "Add 1 hour 1 minute"],
+    [90, "+1h 30m", "Add 1 hour 30 minutes"],
+    [1440, "+24h", "Add 24 hours"],
+  ];
+  for (const [extend, label, name] of labels) {
+    test(`extend: ${extend}`, () =>
+      assert.deepEqual(button(running, { options: { extend } }), { label, name }));
+  }
+
+  for (const molight_state of ["active", "countdown", "effect", "warn"]) {
+    test(`shows in ${molight_state}`, () =>
+      assert.equal(button({ molight_state, finishes_at })?.label, "+30m"));
+  }
+  for (const value of [null, undefined, "soon"]) {
+    test(`hidden with finishes_at ${value}`, () =>
+      assert.equal(button({ molight_state: "active", finishes_at: value }), undefined));
+  }
+  for (const state of ["off", "unavailable", "unknown"]) {
+    test(`hidden when ${state}`, () => assert.equal(button(running, { state }), undefined));
+  }
+  test("hidden without the option", () =>
+    assert.equal(button(running, { options: {} }), undefined));
+  test("hidden without MoLight", () =>
+    assert.equal(button(running, { services: { light: {} } }), undefined));
+  test("hidden with a MoLight that lacks the action", () =>
+    assert.equal(button(running, { services: { molight: {} } }), undefined));
 });
 
 describe("time ago", () => {

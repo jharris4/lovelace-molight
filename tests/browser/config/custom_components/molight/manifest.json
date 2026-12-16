@@ -1,0 +1,8 @@
+{
+  "domain": "molight",
+  "name": "MoLight stand-in",
+  "codeowners": [],
+  "documentation": "https://github.com/jharris4/lovelace-molight",
+  "iot_class": "calculated",
+  "version": "0.0.0"
+}

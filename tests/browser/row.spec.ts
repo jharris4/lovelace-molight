@@ -88,3 +88,86 @@ test("counts down without a state change", async ({ page }) => {
   await expect(line).toHaveText("Off in 56 s");
   expect(await api("/api/states/light.hallway_light")).toEqual(before);
 });
+
+test("adds time with the button, and opens no more info", async ({ page }) => {
+  await setHallway({ molight_state: "occupied" });
+  const { desk, hallway } = await openRows(page);
+  const button = hallway.getByRole("button", { name: "Add 30 minutes" });
+  await expect(hallway.locator(".secondary")).toHaveText("Occupied");
+  await expect(button).toHaveCount(0);
+
+  await setHallway({
+    molight_state: "countdown",
+    finishes_at: new Date(Date.now() + 170_000).toISOString(),
+  });
+  await expect(button).toHaveText("+30m");
+  await expect(hallway.locator(".secondary")).toHaveText("Off in 3 min");
+  expect((await hallway.boundingBox())?.height).toBe((await desk.boundingBox())?.height);
+
+  const calls = async () => Number((await api("/api/states/molight.calls")).state);
+  const before = await calls();
+  await button.click();
+  await expect.poll(calls).toBe(before + 1);
+  expect((await api("/api/states/molight.calls")).attributes.last).toEqual({
+    entity_id: ["light.hallway_light"],
+    duration: { minutes: 30 },
+  });
+  await button.dblclick();
+  await expect.poll(calls).toBe(before + 3);
+  await button.press("Enter");
+  await expect.poll(calls).toBe(before + 4);
+  await expect(page.locator("ha-more-info-dialog .content")).toHaveCount(0);
+  expect((await api("/api/states/light.hallway_light")).state).toBe("on");
+});
+
+test("shows the button only while Home Assistant has the action", async ({ page }) => {
+  const setAction = (exists: boolean) => api("/api/events/molight_test_action", { exists });
+  await setHallway({
+    molight_state: "countdown",
+    finishes_at: new Date(Date.now() + 600_000).toISOString(),
+  });
+  await setAction(false);
+  try {
+    const { hallway } = await openRows(page);
+    await expect(hallway.locator(".secondary")).toContainText("Off in");
+    await expect(hallway.locator(".extend")).toHaveCount(0);
+    // No state changes here: the new action alone has to bring the button.
+    await setAction(true);
+    await expect(hallway.locator(".extend")).toHaveText("+30m");
+  } finally {
+    await setAction(true);
+  }
+});
+
+test("refuses an extend option that cannot work", async ({ page }) => {
+  await openRows(page);
+  const errors = await page.evaluate(() =>
+    [
+      { extend: 1 },
+      { extend: 1440 },
+      { extend: 0 },
+      { extend: 1441 },
+      { extend: 2.5 },
+      { extend: "30" },
+      { extend: 30, info: "reason" },
+    ].map((options) => {
+      const row = document.createElement("molight-entity-row") as any;
+      try {
+        row.setConfig({ entity: "light.hallway_light", ...options });
+        return "";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    }),
+  );
+  const range = "extend must be a whole number of minutes from 1 to 1440";
+  expect(errors).toEqual([
+    "",
+    "",
+    range,
+    range,
+    range,
+    range,
+    "extend needs info: status, which shows the timer",
+  ]);
+});

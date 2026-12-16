@@ -7,6 +7,8 @@ export interface EntityState {
 export interface RowOptions {
   info: "status" | "reason";
   show_brightness: boolean;
+  /** Minutes that the button adds to the running timer; no button when left out. */
+  extend?: number;
 }
 
 export interface ClockFormat {
@@ -22,6 +24,12 @@ export interface RowText {
   brightness: string;
   /** Milliseconds until the line changes with no new state; undefined if it cannot. */
   refreshIn?: number;
+}
+
+export interface ExtendButton {
+  label: string;
+  /** What a screen reader says. */
+  name: string;
 }
 
 type Line = Pick<RowText, "line" | "refreshIn">;
@@ -69,6 +77,25 @@ export function rowText(
     options.info === "reason" ? reasonLine(entity, now) : statusLine(entity, now, clock);
   return { ...line, brightness };
 }
+
+/** The button that adds time, undefined while there is no timer or no action to add it with. */
+export function extendButton(
+  { state, attributes }: EntityState,
+  { extend }: RowOptions,
+  services: Record<string, Record<string, unknown>>,
+): ExtendButton | undefined {
+  if (extend === undefined || !services.molight?.extend_timer) return undefined;
+  if (state !== "on" || timestamp(attributes.finishes_at) === undefined) return undefined;
+  const hours = Math.floor(extend / 60);
+  const minutes = extend % 60;
+  const label = [hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(" ");
+  const name = [hours && plural(hours, "hour"), minutes && plural(minutes, "minute")]
+    .filter(Boolean)
+    .join(" ");
+  return { label: `+${label}`, name: `Add ${name}` };
+}
+
+const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
 
 function brightnessText({ state, attributes }: EntityState): string {
   const { brightness } = attributes;

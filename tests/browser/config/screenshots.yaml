@@ -8,6 +8,7 @@ views:
         entities:
           - type: custom:molight-entity-row
             entity: light.kitchen
+            extend: 30
           - type: custom:molight-entity-row
             entity: light.reading_lamp
           - type: custom:molight-entity-row

@@ -7,6 +7,7 @@ homeassistant:
 api:
 config:
 frontend:
+molight:
 lovelace:
   dashboards:
     row-test:

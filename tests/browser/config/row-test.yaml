@@ -11,6 +11,7 @@ views:
             entity: light.desk_lamp
           - type: custom:molight-entity-row
             entity: light.hallway_light
+            extend: 30
           - type: custom:molight-entity-row
             entity: light.hallway_light
             name: Why
