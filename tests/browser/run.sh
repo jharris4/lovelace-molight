@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The browser test against a temporary Home Assistant. Needs Docker, and npm ci and npm run build first.
+# With SCREENSHOTS set, it takes the README's pictures instead of testing.
 # HA_VERSION picks the Home Assistant release; "minimum" is the one hacs.json declares.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
@@ -41,11 +42,16 @@ echo "Starting Home Assistant $HA_VERSION..."
 docker run -d --name "$NAME" -v "$RUN/config:/config" \
     "ghcr.io/home-assistant/home-assistant:$HA_VERSION" >/dev/null
 docker run --rm --network "container:$NAME" -v "$PWD:/work:ro" -v "$OUT:/out" -w /work \
+    -e SCREENSHOTS="${SCREENSHOTS:-}" \
     "mcr.microsoft.com/playwright:v$PLAYWRIGHT_VERSION-noble" bash -c '
         for _ in $(seq 1 90); do
             curl -sf -o /dev/null http://127.0.0.1:8123/manifest.json && break
             sleep 2
         done
         npx playwright test --config tests/browser/playwright.config.ts'
+if [ -n "${SCREENSHOTS:-}" ]; then
+    cp "$OUT"/*.png images/
+    echo "The pictures are in images/."
+fi
 rm -rf "${OUT:?}"
 echo "Passed on Home Assistant $HA_VERSION."

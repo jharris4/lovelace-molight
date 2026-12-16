@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, BASE_URL, CLIENT_ID, tokens } from "./home-assistant.ts";
+import { api, logIn } from "./home-assistant.ts";
 
 // A made-up state: nothing answers its toggle, so only the template light tests that.
 const setHallway = (attributes: Record<string, unknown>) =>
@@ -16,15 +16,7 @@ const setHallway = (attributes: Record<string, unknown>) =>
   });
 
 async function openRows(page: Page) {
-  await page.addInitScript(
-    (value) => localStorage.setItem("hassTokens", value),
-    JSON.stringify({
-      ...tokens(),
-      hassUrl: BASE_URL,
-      clientId: CLIENT_ID,
-      expires: Date.now() + 1_700_000,
-    }),
-  );
+  await logIn(page);
   await page.goto("/row-test/rows");
   const rows = page.locator("hui-entities-card molight-entity-row");
   await expect(rows).toHaveCount(3);

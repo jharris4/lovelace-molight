@@ -114,6 +114,8 @@ sort:
   reverse: true
 ```
 
+<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row-reason.png" width="404" alt="An entities card titled Why, with six lights. Hallway, off: Timer finished, 4 min ago. Reading Lamp, on: Occupancy, 12 min ago. Kitchen, on: Manual, 25 min ago. Bathroom, off: False detection, 38 min ago. String Lights, on: Schedule started, 1h ago. Garden, off: Schedule ended, 19h ago.">
+
 ## Development
 
 `npm ci`, then:
@@ -121,6 +123,7 @@ sort:
 - `npm run build` bundles `src/` into `dist/molight.js`, which is committed.
 - `npm run check` checks the types and `npm test` runs the unit tests.
 - `npm run test:browser` tests the built file in a temporary Home Assistant. It needs Docker.
+- `npm run screenshots` takes this README's pictures again, the same way. Run it after a change to the row's look or wording.
 
 ## License
 

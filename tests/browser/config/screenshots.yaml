@@ -1,0 +1,42 @@
+title: Screenshots
+views:
+  - title: Status
+    path: status
+    cards:
+      - type: entities
+        title: Lights
+        entities:
+          - type: custom:molight-entity-row
+            entity: light.kitchen
+          - type: custom:molight-entity-row
+            entity: light.reading_lamp
+          - type: custom:molight-entity-row
+            entity: light.string_lights
+          - type: custom:molight-entity-row
+            entity: light.hallway
+          - type: custom:molight-entity-row
+            entity: light.garden
+  - title: Reason
+    path: reason
+    cards:
+      - type: entities
+        title: Why
+        entities:
+          - type: custom:molight-entity-row
+            entity: light.hallway
+            info: reason
+          - type: custom:molight-entity-row
+            entity: light.reading_lamp
+            info: reason
+          - type: custom:molight-entity-row
+            entity: light.kitchen
+            info: reason
+          - type: custom:molight-entity-row
+            entity: light.bathroom
+            info: reason
+          - type: custom:molight-entity-row
+            entity: light.string_lights
+            info: reason
+          - type: custom:molight-entity-row
+            entity: light.garden
+            info: reason

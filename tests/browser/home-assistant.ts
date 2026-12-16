@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 export const BASE_URL = "http://127.0.0.1:8123";
 export const CLIENT_ID = `${BASE_URL}/`;
 
@@ -16,3 +18,15 @@ export async function api(path: string, body?: unknown) {
   if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
   return response.json();
 }
+
+/** Give the page the test user's session, before it opens Home Assistant. */
+export const logIn = (page: Page) =>
+  page.addInitScript(
+    (value) => localStorage.setItem("hassTokens", value),
+    JSON.stringify({
+      ...tokens(),
+      hassUrl: BASE_URL,
+      clientId: CLIENT_ID,
+      expires: Date.now() + 1_700_000,
+    }),
+  );

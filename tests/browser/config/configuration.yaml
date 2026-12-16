@@ -13,6 +13,10 @@ lovelace:
       mode: yaml
       title: Row test
       filename: row-test.yaml
+    screenshots-page:
+      mode: yaml
+      title: Screenshots
+      filename: screenshots.yaml
 input_boolean:
   desk_lamp:
 input_number:

@@ -10,7 +10,8 @@
     "build": "esbuild src/molight.ts --bundle --minify --format=esm --target=es2021 --legal-comments=eof --outfile=dist/molight.js",
     "check": "tsc",
     "test": "node --test tests/*.test.ts",
-    "test:browser": "bash tests/browser/run.sh"
+    "test:browser": "bash tests/browser/run.sh",
+    "screenshots": "SCREENSHOTS=1 bash tests/browser/run.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

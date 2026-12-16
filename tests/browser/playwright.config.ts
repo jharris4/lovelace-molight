@@ -3,6 +3,8 @@ import { BASE_URL } from "./home-assistant.ts";
 
 export default defineConfig({
   testDir: ".",
+  // "npm run screenshots" runs screenshots.ts instead of the tests.
+  testMatch: process.env.SCREENSHOTS ? "screenshots.ts" : "*.spec.ts",
   globalSetup: "./setup.ts",
   outputDir: "/out",
   reporter: "list",
