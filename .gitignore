@@ -1,0 +1,4 @@
+node_modules/
+scratch/
+test-results/
+.DS_Store

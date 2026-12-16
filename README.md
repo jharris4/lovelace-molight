@@ -1,0 +1,121 @@
+# MoLight Cards
+
+A dashboard row for the lights of [MoLight](https://github.com/jharris4/molight), a custom integration for Home Assistant. It shows what a light is doing, with a live countdown, or why it last turned on or off.
+
+**This is an early version.** It is one entity row so far, and its wording and options can still change.
+
+The row looks like Home Assistant's own light row: icon, name, toggle, and a tap for more info. It adds a second line and puts the brightness beside the toggle.
+
+## Install
+
+You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times and the reasons a light turned off need the MoLight release after 2.2.0.
+
+1. In HACS, open the menu at the top right and choose **Custom repositories**.
+2. Add `https://github.com/jharris4/lovelace-molight` with the type **Dashboard**.
+3. Search for **MoLight Cards**, download it, and reload your browser.
+
+HACS adds the dashboard resource for you. If your resources are in YAML, add it yourself:
+
+```yaml
+resources:
+  - url: /hacsfiles/lovelace-molight/molight.js
+    type: module
+```
+
+## Use
+
+Add the row to an entities card:
+
+```yaml
+type: entities
+title: Lights
+entities:
+  - type: custom:molight-entity-row
+    entity: light.kitchen
+  - type: custom:molight-entity-row
+    entity: light.hallway
+    info: reason
+```
+
+| Option | Values | Default |
+|---|---|---|
+| `info` | `status`: what the light is doing. `reason`: why it last turned on or off, and how long ago | `status` |
+| `show_brightness` | `true` or `false`: the percentage beside the toggle | `true` |
+
+The usual row options work too, such as `name`, `icon` and `tap_action`.
+
+The row also takes a light or a switch that is not MoLight's. It then has no second line, unless it is unavailable.
+
+## What the words mean
+
+### `info: status`
+
+| Second line | Meaning |
+|---|---|
+| Occupied | Someone is there, so no timer is running |
+| Off in 12 min | The light turns off when its timer finishes |
+| Standby in 12 min | The light drops to its standby brightness when its timer finishes |
+| Turning off in 20 s | The warning before the light turns off |
+| Held on | Auto-off is held, by the Auto-off switch or a keep-on entity |
+| On until 11:30 PM | The light's schedule has it on until then |
+| On schedule | The light's schedule has it on, with no known end |
+| Standby | The light is at its standby brightness |
+| On at 8:00 PM | The light is off, and its schedule turns it on then |
+| Auto-on | The light is off, and a sensor or a trigger can turn it on. A bright room or a schedule can still stop it |
+| Unavailable | Home Assistant cannot reach the light |
+
+There is no second line for a light that is on with no timer, or for one that is off and only turns on by hand.
+
+### `info: reason`
+
+| Second line | The light turned on or off because |
+|---|---|
+| Manual | Something other than MoLight changed it: a person, a voice assistant or another automation |
+| Occupancy | Its occupancy sensor saw someone |
+| Door | Its door opened |
+| Trigger | One of its turn-on or turn-off triggers fired |
+| Got dark, Got bright | Its illuminance sensor changed |
+| Schedule started, Schedule ended | Its schedule changed |
+| Timer finished | Its turn-off timer finished |
+| False detection | The occupancy that turned it on was a false detection |
+| Inner light | A virtual light that this one controls turned itself on or off |
+| Restart | Home Assistant restarted |
+| Turn-on failed | The real light rejected the turn-on |
+| Real light removed | The real light was deleted or disabled |
+| Standby | It is at its standby brightness |
+| On, Off | MoLight gave no reason |
+
+The time after the reason starts over when Home Assistant restarts.
+
+## A tab of reasons
+
+With [auto-entities](https://github.com/thomasloven/lovelace-auto-entities), one card lists every MoLight light, the most recent change first:
+
+```yaml
+type: custom:auto-entities
+card:
+  type: entities
+  title: Why
+filter:
+  include:
+    - domain: light
+      integration: molight
+      options:
+        type: custom:molight-entity-row
+        info: reason
+sort:
+  method: last_changed
+  reverse: true
+```
+
+## Development
+
+`npm ci`, then:
+
+- `npm run build` bundles `src/` into `dist/molight.js`, which is committed.
+- `npm run check` checks the types and `npm test` runs the unit tests.
+- `npm run test:browser` tests the built file in a temporary Home Assistant. It needs Docker.
+
+## License
+
+[Apache-2.0](LICENSE.md)

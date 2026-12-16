@@ -1,0 +1,41 @@
+homeassistant:
+  name: Test home
+  latitude: 43.65
+  longitude: -79.38
+  unit_system: metric
+  time_zone: America/Toronto
+api:
+config:
+frontend:
+lovelace:
+  dashboards:
+    row-test:
+      mode: yaml
+      title: Row test
+      filename: row-test.yaml
+input_boolean:
+  desk_lamp:
+input_number:
+  desk_lamp_level:
+    min: 0
+    max: 255
+    initial: 128
+template:
+  - light:
+      - name: Desk Lamp
+        state: "{{ is_state('input_boolean.desk_lamp', 'on') }}"
+        level: "{{ states('input_number.desk_lamp_level') | int(0) }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.desk_lamp
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.desk_lamp
+        set_level:
+          action: input_number.set_value
+          target:
+            entity_id: input_number.desk_lamp_level
+          data:
+            value: "{{ brightness }}"
