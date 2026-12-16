@@ -78,6 +78,72 @@ describe("info: status, light on", () => {
   }
 });
 
+describe("occupied, with time added", () => {
+  const occupied = (
+    extended_until: unknown,
+    { now = NOW, clock = CLOCK, more = {} as Attributes } = {},
+  ) => show("on", { molight_state: "occupied", extended_until, ...more }, {}, { now, clock });
+  const until = (ms: number) => occupied(at(ms));
+
+  test("until the end, and refreshes right then", () =>
+    assert.deepEqual(until(30 * MINUTE + 400), {
+      line: "Occupied until 6:30 PM",
+      refreshIn: 30 * MINUTE + 400,
+      brightness: "",
+    }));
+  test("24 hour", () =>
+    assert.equal(
+      occupied(at(30 * MINUTE), { clock: { hour12: false, timeZone: "America/Toronto" } }).line,
+      "Occupied until 18:30",
+    ));
+  test("the end drops out when it passes, with no new state", () => {
+    const end = at(30 * MINUTE);
+    const line = (ms: number) => occupied(end, { now: NOW + ms });
+    assert.equal(line(30 * MINUTE - 1).line, "Occupied until 6:30 PM");
+    assert.equal(line(30 * MINUTE - 1).refreshIn, 1);
+    assert.deepEqual(line(30 * MINUTE), { line: "Occupied", brightness: "" });
+    assert.deepEqual(line(HOUR), { line: "Occupied", brightness: "" });
+  });
+  for (const value of [null, undefined, "soon"]) {
+    test(`extended_until ${value}`, () =>
+      assert.deepEqual(occupied(value), { line: "Occupied", brightness: "" }));
+  }
+  test("no weekday for a time tomorrow within 24 hours", () => {
+    assert.equal(until(7 * HOUR).line, "Occupied until 1:00 AM");
+    assert.equal(until(DAY - 1).line, "Occupied until 5:59 PM");
+  });
+  test("the weekday from 24 hours, which goes at the next whole minute", () => {
+    assert.equal(until(DAY).line, "Occupied until Wed 6:00 PM");
+    assert.equal(until(DAY).refreshIn, MINUTE);
+    const later = occupied(at(2 * DAY), { now: NOW + 20 * SECOND });
+    assert.equal(later.line, "Occupied until Thu 6:00 PM");
+    assert.equal(later.refreshIn, 40 * SECOND);
+    assert.equal(occupied(at(DAY), { now: NOW + MINUTE }).line, "Occupied until 6:00 PM");
+  });
+  test("24 hours away and still today, when the clocks go back", () => {
+    const midnight = Date.parse("2026-11-01T00:00:00-04:00");
+    const end = new Date(midnight + DAY).toISOString();
+    assert.equal(occupied(end, { now: midnight }).line, "Occupied until 11:00 PM");
+  });
+  test("held with presence", () =>
+    assert.equal(
+      occupied(at(30 * MINUTE), { more: { auto_off_held: true } }).line,
+      "Occupied until 6:30 PM",
+    ));
+  test("held without presence shows no end", () =>
+    assert.deepEqual(
+      occupied(at(30 * MINUTE), { more: { molight_state: "active", auto_off_held: true } }),
+      { line: "Held on", brightness: "" },
+    ));
+  test("a running timer shows its own end", () =>
+    assert.equal(
+      occupied(at(30 * MINUTE), {
+        more: { molight_state: "countdown", finishes_at: at(31 * MINUTE) },
+      }).line,
+      "Off in 31 min",
+    ));
+});
+
 describe("info: status, light that drops to standby", () => {
   const timer = (molight_state: string, seconds: number, more: Attributes = {}) =>
     status("on", {
@@ -298,6 +364,7 @@ describe("the button that adds time", () => {
       { state, attributes },
       { info: "status", show_brightness: true, ...options },
       services as Record<string, Record<string, unknown>>,
+      NOW,
     );
   const finishes_at = at(3 * MINUTE);
   const running = { molight_state: "countdown", finishes_at };
@@ -326,6 +393,33 @@ describe("the button that adds time", () => {
   for (const state of ["off", "unavailable", "unknown"]) {
     test(`hidden when ${state}`, () => assert.equal(button(running, { state }), undefined));
   }
+
+  const occupied = { molight_state: "occupied", finishes_at: null, extended_until: null };
+  const keepOn = { label: "+30m", name: "Keep on for at least 30 minutes" };
+  test("occupied, with no end ahead", () => assert.deepEqual(button(occupied), keepOn));
+  test("occupied, with an end that passed", () =>
+    assert.deepEqual(button({ ...occupied, extended_until: at(0) }), keepOn));
+  test("occupied, with an end to add to", () =>
+    assert.deepEqual(button({ ...occupied, extended_until: at(MINUTE) }), {
+      label: "+30m",
+      name: "Add 30 minutes",
+    }));
+  test("occupied and held", () =>
+    assert.deepEqual(button({ ...occupied, auto_off_held: true }), keepOn));
+  test("hidden when occupied with an older MoLight", () =>
+    assert.equal(button({ molight_state: "occupied", finishes_at: null }), undefined));
+  for (const molight_state of ["active", "countdown", "scheduled", "standby"]) {
+    test(`hidden in ${molight_state} with no timer`, () =>
+      assert.equal(
+        button({ ...occupied, molight_state, extended_until: at(MINUTE) }),
+        undefined,
+      ));
+  }
+  test("hidden when held with no presence", () =>
+    assert.equal(
+      button({ ...occupied, molight_state: "active", auto_off_held: true }),
+      undefined,
+    ));
   test("hidden without the option", () =>
     assert.equal(button(running, { options: {} }), undefined));
   test("hidden without MoLight", () =>

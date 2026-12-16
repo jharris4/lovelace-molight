@@ -11,6 +11,7 @@ views:
             extend: 30
           - type: custom:molight-entity-row
             entity: light.reading_lamp
+            extend: 30
           - type: custom:molight-entity-row
             entity: light.string_lights
           - type: custom:molight-entity-row

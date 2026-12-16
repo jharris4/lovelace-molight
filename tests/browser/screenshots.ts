@@ -31,6 +31,7 @@ const LIGHTS = [
     ...level(40),
     molight_state: "occupied",
     turned_on_by: "occupancy",
+    extended_until: at("19:55"),
   },
   {
     id: "kitchen",
@@ -115,7 +116,7 @@ async function takePicture(page: Page, view: string, file: string, lines: string
 test("the status", async ({ page }) => {
   await takePicture(page, "status", "entity-row.png", [
     "Off in 12 min",
-    "Occupied",
+    "Occupied until 7:55 PM",
     "On until 11:30 PM",
     "Auto-on",
     "On at 8:00 PM",

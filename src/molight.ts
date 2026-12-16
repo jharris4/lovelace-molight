@@ -134,10 +134,10 @@ class MolightEntityRow extends LitElement {
   protected willUpdate(): void {
     const { hass, _config: config } = this;
     const entity = config && hass?.states[config.entity];
+    const now = Date.now();
     this._text =
-      entity &&
-      rowText(entity, config, Date.now(), clockFormat(hass?.locale, hass?.config?.time_zone));
-    this._button = entity && extendButton(entity, config, hass.services);
+      entity && rowText(entity, config, now, clockFormat(hass?.locale, hass?.config?.time_zone));
+    this._button = entity && extendButton(entity, config, hass.services, now);
   }
 
   private _extend = (): void => {

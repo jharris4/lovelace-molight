@@ -7,7 +7,7 @@ export interface EntityState {
 export interface RowOptions {
   info: "status" | "reason";
   show_brightness: boolean;
-  /** Minutes that the button adds to the running timer; no button when left out. */
+  /** Minutes that the button keeps the light on longer; no button when left out. */
   extend?: number;
 }
 
@@ -35,6 +35,7 @@ export interface ExtendButton {
 type Line = Pick<RowText, "line" | "refreshIn">;
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 const TURNED_ON_BY = new Map([
   ["virtual", "Manual"],
@@ -78,21 +79,27 @@ export function rowText(
   return { ...line, brightness };
 }
 
-/** The button that adds time, undefined while there is no timer or no action to add it with. */
+/** The button that adds time, undefined unless a timer runs or the room is occupied. */
 export function extendButton(
   { state, attributes }: EntityState,
   { extend }: RowOptions,
   services: Record<string, Record<string, unknown>>,
+  now: number,
 ): ExtendButton | undefined {
-  if (extend === undefined || !services.molight?.extend_timer) return undefined;
-  if (state !== "on" || timestamp(attributes.finishes_at) === undefined) return undefined;
+  if (extend === undefined || !services.molight?.extend_timer || state !== "on") return undefined;
+  const timerRuns = timestamp(attributes.finishes_at) !== undefined;
+  // A MoLight without the attribute ignores a call in an occupied room.
+  const occupied =
+    attributes.molight_state === "occupied" && attributes.extended_until !== undefined;
+  if (!timerRuns && !occupied) return undefined;
   const hours = Math.floor(extend / 60);
   const minutes = extend % 60;
   const label = [hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(" ");
   const name = [hours && plural(hours, "hour"), minutes && plural(minutes, "minute")]
     .filter(Boolean)
     .join(" ");
-  return { label: `+${label}`, name: `Add ${name}` };
+  const adds = timerRuns || extendedUntil(attributes, now) !== undefined;
+  return { label: `+${label}`, name: adds ? `Add ${name}` : `Keep on for at least ${name}` };
 }
 
 const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
@@ -109,7 +116,7 @@ function statusLine(entity: EntityState, now: number, clock: ClockFormat): Line 
   const toStandby = attributes.standby_brightness != null && attributes.standby_suppressed !== true;
   switch (attributes.molight_state) {
     case "occupied":
-      return { line: "Occupied" };
+      return occupiedLine(attributes, now, clock);
     case "active":
     case "countdown":
       if (attributes.auto_off_held === true) return { line: "Held on" };
@@ -132,6 +139,28 @@ function statusLine(entity: EntityState, now: number, clock: ClockFormat): Line 
     default:
       return { line: "" };
   }
+}
+
+function occupiedLine(
+  attributes: EntityState["attributes"],
+  now: number,
+  clock: ClockFormat,
+): Line {
+  const until = extendedUntil(attributes, now);
+  if (until === undefined) return { line: "Occupied" };
+  const left = until - now;
+  const { day, time } = clockTime(until, now, clock);
+  // The weekday does not fit beside the button on a phone, and within a day the time is enough.
+  if (left < DAY) return { line: `Occupied until ${time}`, refreshIn: left };
+  // Still today, on the day the clocks go back, has no weekday.
+  const when = day ? `${day} ${time}` : time;
+  return { line: `Occupied until ${when}`, refreshIn: MINUTE - (now % MINUTE) };
+}
+
+/** The end that extend_timer set. MoLight writes no new state when it passes in an occupied room. */
+function extendedUntil(attributes: EntityState["attributes"], now: number): number | undefined {
+  const until = timestamp(attributes.extended_until);
+  return until !== undefined && until > now ? until : undefined;
 }
 
 function offLine(attributes: EntityState["attributes"], now: number, clock: ClockFormat): Line {

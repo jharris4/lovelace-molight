@@ -2,7 +2,7 @@
 
 A dashboard row for the lights of [MoLight](https://github.com/jharris4/molight), a custom integration for Home Assistant. It shows what a light is doing, with a live countdown, or why it last turned on or off.
 
-<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row.png" width="404" alt="An entities card with five lights. Kitchen: Off in 12 min, 80%, with a +30m button. Reading Lamp: Occupied, 40%. String Lights: On until 11:30 PM, 100%. Hallway: Auto-on. Garden: On at 8:00 PM.">
+<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row.png" width="404" alt="An entities card with five lights. Kitchen: Off in 12 min, 80%, with a +30m button. Reading Lamp: Occupied until 7:55 PM, 40%, with a +30m button. String Lights: On until 11:30 PM, 100%. Hallway: Auto-on. Garden: On at 8:00 PM.">
 
 **This is an early version.** It is one entity row so far, and its wording and options can still change.
 
@@ -48,9 +48,12 @@ entities:
 |---|---|---|
 | `info` | `status`: what the light is doing. `reason`: why it last turned on or off, and how long ago | `status` |
 | `show_brightness` | `true` or `false`: the percentage beside the toggle | `true` |
-| `extend` | Whole minutes, 1 to 1440: shows a button that adds this much time to the turn-off timer, such as "+30m" | no button |
+| `extend` | Whole minutes, 1 to 1440: shows a button, such as "+30m", that keeps the light on this much longer | no button |
 
-The button shows while a timer is running, so with a line such as "Off in 3 min", "Standby in 3 min" or "Turning off in 20 s". During the warning before the light turns off, it cancels the warning and the timer runs for that long from now. It needs `info: status`.
+The button needs `info: status`. It shows in two cases:
+
+- **While a timer is running**, so with a line such as "Off in 3 min", "Standby in 3 min" or "Turning off in 20 s". A click adds to the timer. During the warning before the light turns off, it cancels the warning and the timer runs for that long from now.
+- **While the light says "Occupied"**, when no timer is running yet. A click keeps the light on at least that long from now, even if the room clears sooner, and the line shows until when, such as "Occupied until 4:10 PM". Another click adds to that time. On a light with no turn-off timeout, a click does nothing.
 
 The usual row options work too, such as `name`, `icon` and `tap_action`.
 
@@ -63,6 +66,7 @@ The row also takes a light or a switch that is not MoLight's. It then has no sec
 | Second line | Meaning |
 |---|---|
 | Occupied | Someone is there, so no timer is running |
+| Occupied until 4:10 PM | Someone is there. Time was added with the button, so the light stays on at least until then, even if the room clears. If someone is still there at that time, it stays on |
 | Off in 12 min | The light turns off when its timer finishes |
 | Standby in 12 min | The light drops to its standby brightness when its timer finishes |
 | Turning off in 20 s | The warning before the light turns off |

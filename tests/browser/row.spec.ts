@@ -120,6 +120,40 @@ test("adds time with the button, and opens no more info", async ({ page }) => {
   expect((await api("/api/states/light.hallway_light")).state).toBe("on");
 });
 
+test("keeps the light on with the button in an occupied room", async ({ page }) => {
+  await setHallway({ molight_state: "occupied", finishes_at: null, extended_until: null });
+  const { hallway } = await openRows(page);
+  const line = hallway.locator(".secondary");
+  const button = hallway.getByRole("button", { name: "Keep on for at least 30 minutes" });
+  await expect(line).toHaveText("Occupied");
+  await expect(button).toHaveText("+30m");
+
+  const calls = async () => Number((await api("/api/states/molight.calls")).state);
+  const before = await calls();
+  await button.click();
+  await expect.poll(calls).toBe(before + 1);
+  expect((await api("/api/states/molight.calls")).attributes.last).toEqual({
+    entity_id: ["light.hallway_light"],
+    duration: { minutes: 30 },
+  });
+  await expect(page.locator("ha-more-info-dialog .content")).toHaveCount(0);
+  expect((await api("/api/states/light.hallway_light")).state).toBe("on");
+
+  // The stand-in only records the call, so the end it would set is set here, a few seconds ahead.
+  await setHallway({
+    molight_state: "occupied",
+    finishes_at: null,
+    extended_until: new Date(Date.now() + 5_000).toISOString(),
+  });
+  const after = await api("/api/states/light.hallway_light");
+  await expect(line).toHaveText(/Occupied until \d+:\d\d [AP]M/);
+  await expect(hallway.getByRole("button", { name: "Add 30 minutes" })).toHaveText("+30m");
+  // The end passes with no new state.
+  await expect(line).toHaveText("Occupied");
+  await expect(button).toHaveText("+30m");
+  expect(await api("/api/states/light.hallway_light")).toEqual(after);
+});
+
 test("shows the button only while Home Assistant has the action", async ({ page }) => {
   const setAction = (exists: boolean) => api("/api/events/molight_test_action", { exists });
   await setHallway({
