@@ -12,17 +12,21 @@ The row looks like Home Assistant's own light row: icon, name, toggle, and a tap
 
 You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times and the reasons a light turned off need the MoLight release after 2.2.0.
 
-1. In [HACS](https://hacs.xyz), open the menu at the top right and choose **Custom repositories**.
-2. Add `https://github.com/jharris4/lovelace-molight` with the type **Dashboard**.
-3. Search for **MoLight Cards**, download it, and reload your browser.
+1. In Home Assistant, go to **Settings → Marketplace** and select **Add from link**. It asks you to connect GitHub if you have not yet.
+2. Enter `https://github.com/jharris4/lovelace-molight` and select **Add**.
+3. Open **MoLight Cards** in the list, select **Install**, and reload your browser.
 
-HACS adds the dashboard resource for you. If your resources are in YAML, add it yourself:
+The Marketplace replaced HACS in Home Assistant 2026.11. On an older version, open the menu at the top right of [HACS](https://hacs.xyz), choose **Custom repositories**, and add the same address with the type **Dashboard**. Then search for **MoLight Cards**, download it, and reload your browser.
+
+Both add the dashboard resource for you. If your resources are in YAML, add it yourself:
 
 ```yaml
 resources:
-  - url: /hacsfiles/lovelace-molight/molight.js
+  - url: /local/community/lovelace-molight/molight.js?v=0.1.0
     type: module
 ```
+
+After an update, change the `?v=` to the new version and run the `lovelace.reload_resources` action. Otherwise browsers can keep the old file for up to 31 days.
 
 ## Use
 
