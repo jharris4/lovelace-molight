@@ -30,3 +30,17 @@ export const logIn = (page: Page) =>
       expires: Date.now() + 1_700_000,
     }),
   );
+
+/** A made-up state of the MoLight light. Nothing answers its toggle; the template light tests that. */
+export const setHallway = (attributes: Record<string, unknown>, state = "on") =>
+  api("/api/states/light.hallway_light", {
+    state,
+    attributes: {
+      friendly_name: "Hallway Light",
+      supported_color_modes: ["brightness"],
+      color_mode: "brightness",
+      brightness: 204,
+      turned_on_by: "occupancy",
+      ...attributes,
+    },
+  });

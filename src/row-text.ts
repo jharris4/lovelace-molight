@@ -37,6 +37,9 @@ type Line = Pick<RowText, "line" | "refreshIn">;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
+/** The schedule modes that keep an off light from turning on by itself outside the window. */
+const GATE_MODES = new Set(["gate_turn_off", "gate_switch", "gate_keep"]);
+
 const TURNED_ON_BY = new Map([
   ["virtual", "Manual"],
   ["physical", "Manual"],
@@ -64,19 +67,31 @@ const TURNED_OFF_BY = new Map([
   ["gone", "Real light removed"],
 ]);
 
-/** Turn an entity's state, the row's options and the current time into what the row shows. */
+/**
+ * Turn an entity's state, the row's options and the current time into what the row shows.
+ * `illuminance` is the state of the entity that illuminanceSensor names, if there is one.
+ */
 export function rowText(
   entity: EntityState,
   options: RowOptions,
   now: number,
   clock: ClockFormat,
+  illuminance?: string,
 ): RowText {
   if (entity.state === "unavailable") return { line: "Unavailable", brightness: "" };
   const brightness = options.show_brightness ? brightnessText(entity) : "";
   if (entity.attributes.molight_state === undefined) return { line: "", brightness };
   const line =
-    options.info === "reason" ? reasonLine(entity, now) : statusLine(entity, now, clock);
+    options.info === "reason"
+      ? reasonLine(entity, now)
+      : statusLine(entity, now, clock, illuminance);
   return { ...line, brightness };
+}
+
+/** The light's illuminance sensor, the one other entity whose state the line depends on. */
+export function illuminanceSensor(entity: EntityState | undefined): string | undefined {
+  const sensor = entity?.attributes.illuminance_sensor;
+  return typeof sensor === "string" && sensor ? sensor : undefined;
 }
 
 /** The button that adds time, undefined unless a timer runs or the room is occupied. */
@@ -110,7 +125,12 @@ function brightnessText({ state, attributes }: EntityState): string {
   return `${Math.max(1, Math.round((brightness / 255) * 100))}%`;
 }
 
-function statusLine(entity: EntityState, now: number, clock: ClockFormat): Line {
+function statusLine(
+  entity: EntityState,
+  now: number,
+  clock: ClockFormat,
+  illuminance: string | undefined,
+): Line {
   const { attributes } = entity;
   const finishesAt = timestamp(attributes.finishes_at);
   const toStandby = attributes.standby_brightness != null && attributes.standby_suppressed !== true;
@@ -135,7 +155,7 @@ function statusLine(entity: EntityState, now: number, clock: ClockFormat): Line 
     case "standby":
       return { line: "Standby" };
     case "idle":
-      return entity.state === "off" ? offLine(attributes, now, clock) : { line: "" };
+      return entity.state === "off" ? offLine(entity, now, clock, illuminance) : { line: "" };
     default:
       return { line: "" };
   }
@@ -163,21 +183,47 @@ function extendedUntil(attributes: EntityState["attributes"], now: number): numb
   return until !== undefined && until > now ? until : undefined;
 }
 
-function offLine(attributes: EntityState["attributes"], now: number, clock: ClockFormat): Line {
-  const onAt = timestamp(attributes.schedule_next_change);
-  if (
-    attributes.schedule_mode === "follow" &&
-    attributes.schedule_state === "off" &&
-    onAt !== undefined
-  ) {
-    const { day, time, refreshIn } = clockTime(onAt, now, clock);
+function offLine(
+  entity: EntityState,
+  now: number,
+  clock: ClockFormat,
+  illuminance: string | undefined,
+): Line {
+  const { attributes } = entity;
+  const { schedule_mode: mode, schedule_state: schedule } = attributes;
+  const nextChange = timestamp(attributes.schedule_next_change);
+  if (mode === "follow" && schedule === "off" && nextChange !== undefined) {
+    const { day, time, refreshIn } = clockTime(nextChange, now, clock);
     return { line: day ? `On ${day} at ${time}` : `On at ${time}`, refreshIn };
   }
+  // The sensor is on while the room is bright, which keeps an off light off.
+  const bright = illuminanceSensor(entity) !== undefined && illuminance === "on";
   const autoOn =
     attributes.occupancy_sensor ||
     attributes.door_sensor ||
     Number(attributes.turn_on_trigger_count) > 0;
-  return { line: autoOn ? "Auto-on" : "" };
+  if (!autoOn) return bright ? resumeLine(attributes, now) : { line: "" };
+  if (GATE_MODES.has(String(mode))) {
+    if (schedule === "off") {
+      if (nextChange === undefined) return { line: "Outside schedule" };
+      const { day, time, refreshIn } = clockTime(nextChange, now, clock);
+      return { line: `Auto-on from ${day ? `${day} ${time}` : time}`, refreshIn };
+    }
+    // MoLight turns nothing on while it cannot read the schedule. An older MoLight has no
+    // schedule_state at all, and then the row cannot tell.
+    if (schedule === null) return { line: "Schedule unavailable" };
+  }
+  return { line: bright ? "Too bright" : "Auto-on" };
+}
+
+/** A light that going bright turned off: until its on-period ends, going dark turns it back on. */
+function resumeLine(attributes: EntityState["attributes"], now: number): Line {
+  const until = timestamp(attributes.bright_resume_until);
+  if (attributes.bright_forced_off !== true || until === undefined || until <= now) {
+    return { line: "" };
+  }
+  // With no turn-off timeout the end is in the year 9999, more than a timer can wait.
+  return { line: "Too bright", refreshIn: Math.min(until - now, DAY) };
 }
 
 function reasonLine({ state, attributes, last_changed }: EntityState, now: number): Line {

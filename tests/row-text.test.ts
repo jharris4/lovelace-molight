@@ -24,13 +24,19 @@ function show(
   state: string,
   attributes: Attributes,
   options: Partial<RowOptions> = {},
-  { now = NOW, clock = CLOCK, last_changed = at(-25 * MINUTE) as string | undefined } = {},
+  {
+    now = NOW,
+    clock = CLOCK,
+    last_changed = at(-25 * MINUTE) as string | undefined,
+    illuminance = undefined as string | undefined,
+  } = {},
 ) {
   return rowText(
     { state, attributes, last_changed },
     { info: "status", show_brightness: true, ...options },
     now,
     clock,
+    illuminance,
   );
 }
 
@@ -223,6 +229,160 @@ describe("info: status, light off", () => {
   test("nothing that turns it on", () => assert.equal(off({}), ""));
   test("an unknown state", () =>
     assert.equal(off({ molight_state: "dancing", occupancy_sensor: "binary_sensor.den" }), ""));
+});
+
+describe("info: status, light off that cannot turn on by itself", () => {
+  const SENSOR = "binary_sensor.den_bright";
+  const occupancy = { occupancy_sensor: "binary_sensor.den" };
+  const gate = {
+    ...occupancy,
+    schedule_mode: "gate_keep",
+    schedule_state: "off",
+    schedule_next_change: "2026-12-15T20:00:00-05:00",
+  };
+  const lit = { ...occupancy, illuminance_sensor: SENSOR, illuminance_mode: "control" };
+  const off = (
+    attributes: Attributes,
+    { illuminance = undefined as string | undefined, now = NOW, clock = CLOCK, state = "off" } = {},
+  ) => show(state, { molight_state: "idle", ...attributes }, {}, { illuminance, now, clock });
+  const line = (attributes: Attributes, illuminance?: string) =>
+    off(attributes, { illuminance }).line;
+
+  for (const schedule_mode of ["gate_turn_off", "gate_switch", "gate_keep"]) {
+    test(`outside its ${schedule_mode} window`, () =>
+      assert.equal(line({ ...gate, schedule_mode }), "Auto-on from 8:00 PM"));
+  }
+  test("the window opens another day, and the weekday goes at midnight", () => {
+    const attributes = { ...gate, schedule_next_change: "2026-12-16T20:00:00-05:00" };
+    assert.deepEqual(off(attributes, { now: NOW + 20 * SECOND }), {
+      line: "Auto-on from Wed 8:00 PM",
+      refreshIn: 40 * SECOND,
+      brightness: "",
+    });
+    const midnight = Date.parse("2026-12-16T00:00:00-05:00");
+    assert.equal(off(attributes, { now: midnight }).line, "Auto-on from 8:00 PM");
+  });
+  test("24 hour", () =>
+    assert.equal(
+      off(gate, { clock: { hour12: false, timeZone: "America/Toronto" } }).line,
+      "Auto-on from 20:00",
+    ));
+  test("a door and a turn-on trigger are gated too", () => {
+    const { occupancy_sensor: _, ...schedule } = gate;
+    assert.equal(line({ ...schedule, door_sensor: "binary_sensor.door" }), "Auto-on from 8:00 PM");
+    assert.equal(line({ ...schedule, turn_on_trigger_count: 2 }), "Auto-on from 8:00 PM");
+  });
+  for (const schedule_next_change of [null, undefined, "later"]) {
+    test(`outside its window, next change ${schedule_next_change}`, () =>
+      assert.equal(line({ ...gate, schedule_next_change }), "Outside schedule"));
+  }
+  test("inside its window", () => assert.equal(line({ ...gate, schedule_state: "on" }), "Auto-on"));
+  test("a schedule that MoLight cannot read", () =>
+    assert.equal(line({ ...gate, schedule_state: null }), "Schedule unavailable"));
+  test("an older MoLight, with no schedule_state", () =>
+    assert.equal(line({ ...gate, schedule_state: undefined }), "Auto-on"));
+  test("a schedule state the card does not know", () =>
+    assert.equal(line({ ...gate, schedule_state: "paused" }), "Auto-on"));
+  test("a schedule mode the card does not know", () =>
+    assert.equal(line({ ...gate, schedule_mode: "gate_sometimes" }), "Auto-on"));
+  test("a Virtual Scheduled Light, whose schedule is no gate", () =>
+    assert.equal(line({ ...gate, schedule_mode: null }), "Auto-on"));
+  test("a gate with nothing that turns the light on", () => {
+    const { occupancy_sensor: _, ...schedule } = gate;
+    assert.equal(line(schedule), "");
+    assert.equal(line({ ...schedule, schedule_state: null }), "");
+  });
+  test("the light is on outside its window", () =>
+    assert.equal(off(gate, { state: "on" }).line, ""));
+
+  test("a bright room", () => assert.equal(line(lit, "on"), "Too bright"));
+  test("a bright room, with illuminance mode gate_only", () =>
+    assert.equal(line({ ...lit, illuminance_mode: "gate_only" }, "on"), "Too bright"));
+  test("a bright room needs no refresh", () =>
+    assert.deepEqual(off(lit, { illuminance: "on" }), { line: "Too bright", brightness: "" }));
+  for (const illuminance of ["off", "unavailable", "unknown", undefined]) {
+    test(`illuminance sensor ${illuminance}`, () =>
+      assert.equal(line(lit, illuminance), "Auto-on"));
+  }
+  for (const illuminance_sensor of [null, undefined, "", 7]) {
+    test(`a bright state for a light with illuminance sensor ${illuminance_sensor}`, () =>
+      assert.equal(line({ ...lit, illuminance_sensor }, "on"), "Auto-on"));
+  }
+  test("a bright room and nothing that turns the light on", () =>
+    assert.equal(line({ illuminance_sensor: SENSOR }, "on"), ""));
+  test("the light is on in a bright room", () =>
+    assert.equal(off(lit, { illuminance: "on", state: "on" }).line, ""));
+
+  test("both gates: the schedule's line", () => {
+    assert.equal(line({ ...gate, ...lit }, "on"), "Auto-on from 8:00 PM");
+    assert.equal(line({ ...gate, ...lit, schedule_next_change: null }, "on"), "Outside schedule");
+    assert.equal(line({ ...gate, ...lit, schedule_state: null }, "on"), "Schedule unavailable");
+  });
+  test("inside its window, in a bright room", () =>
+    assert.equal(line({ ...gate, ...lit, schedule_state: "on" }, "on"), "Too bright"));
+  test("a follow-mode schedule turns the light on in a bright room too", () =>
+    assert.equal(line({ ...gate, ...lit, schedule_mode: "follow" }, "on"), "On at 8:00 PM"));
+  test("outside a follow-mode window with no next change, the sensors still work", () => {
+    const follow = { ...gate, ...lit, schedule_mode: "follow", schedule_next_change: null };
+    assert.equal(line(follow, "off"), "Auto-on");
+    assert.equal(line(follow, "on"), "Too bright");
+  });
+
+  describe("turned off by going bright, with nothing that turns it on", () => {
+    const forced = (ms: number | null, more: Attributes = {}) => ({
+      illuminance_sensor: SENSOR,
+      bright_forced_off: true,
+      bright_resume_until: ms === null ? null : at(ms),
+      ...more,
+    });
+
+    test("going dark turns it back on, until its on-period ends", () =>
+      assert.deepEqual(off(forced(10 * MINUTE + 400), { illuminance: "on" }), {
+        line: "Too bright",
+        refreshIn: 10 * MINUTE + 400,
+        brightness: "",
+      }));
+    test("the line goes when that time passes, with no new state", () => {
+      const attributes = forced(10 * MINUTE);
+      const later = (ms: number) => off(attributes, { illuminance: "on", now: NOW + ms });
+      assert.equal(later(10 * MINUTE - 1).line, "Too bright");
+      assert.equal(later(10 * MINUTE - 1).refreshIn, 1);
+      assert.deepEqual(later(10 * MINUTE), { line: "", brightness: "" });
+    });
+    test("no turn-off timeout: an end in the year 9999", () =>
+      assert.deepEqual(
+        off(
+          { ...forced(0), bright_resume_until: "9999-12-31T23:59:59.999999+00:00" },
+          { illuminance: "on" },
+        ),
+        { line: "Too bright", refreshIn: DAY, brightness: "" },
+      ));
+    for (const until of [null, undefined, "soon"]) {
+      test(`bright_resume_until ${until}`, () =>
+        assert.equal(line({ ...forced(0), bright_resume_until: until }, "on"), ""));
+    }
+    for (const bright_forced_off of [false, null, undefined, "true"]) {
+      test(`bright_forced_off ${bright_forced_off}`, () =>
+        assert.equal(line(forced(10 * MINUTE, { bright_forced_off }), "on"), ""));
+    }
+    test("the room is dark again", () =>
+      assert.equal(line(forced(10 * MINUTE), "off"), ""));
+    test("with something that turns it on, the time does not matter", () => {
+      assert.equal(line(forced(-MINUTE, occupancy), "on"), "Too bright");
+      assert.equal(off(forced(10 * MINUTE, occupancy), { illuminance: "on" }).refreshIn, undefined);
+    });
+  });
+
+  test("info: reason ignores the gates", () =>
+    assert.equal(
+      show(
+        "off",
+        { molight_state: "idle", ...gate, ...lit, turned_off_by: "timer" },
+        { info: "reason" },
+        { illuminance: "on" },
+      ).line,
+      "Timer finished · 25 min ago",
+    ));
 });
 
 describe("info: reason", () => {

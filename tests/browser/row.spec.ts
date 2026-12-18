@@ -1,19 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, logIn } from "./home-assistant.ts";
-
-// A made-up state: nothing answers its toggle, so only the template light tests that.
-const setHallway = (attributes: Record<string, unknown>) =>
-  api("/api/states/light.hallway_light", {
-    state: "on",
-    attributes: {
-      friendly_name: "Hallway Light",
-      supported_color_modes: ["brightness"],
-      color_mode: "brightness",
-      brightness: 204,
-      turned_on_by: "occupancy",
-      ...attributes,
-    },
-  });
+import { api, logIn, setHallway } from "./home-assistant.ts";
 
 async function openRows(page: Page) {
   await logIn(page);
@@ -86,6 +72,34 @@ test("counts down without a state change", async ({ page }) => {
   await expect(line).toHaveText("Off in 2 min");
   await expect(line).toHaveText("Off in 58 s");
   await expect(line).toHaveText("Off in 56 s");
+  expect(await api("/api/states/light.hallway_light")).toEqual(before);
+});
+
+test("says that a bright room keeps an off light off, from its illuminance sensor", async ({
+  page,
+}) => {
+  const SENSOR = "binary_sensor.hallway_bright";
+  const setBright = (state: string) =>
+    api(`/api/states/${SENSOR}`, { state, attributes: { device_class: "light" } });
+  await setBright("off");
+  await setHallway(
+    { molight_state: "idle", occupancy_sensor: "binary_sensor.hallway", illuminance_sensor: SENSOR },
+    "off",
+  );
+  const { hallway } = await openRows(page);
+  const line = hallway.locator(".secondary");
+  await expect(line).toHaveText("Auto-on");
+
+  // Only the sensor changes from here on: the light's own state stays as it is.
+  const before = await api("/api/states/light.hallway_light");
+  await setBright("on");
+  await expect(line).toHaveText("Too bright");
+  await setBright("unavailable");
+  await expect(line).toHaveText("Auto-on");
+  await setBright("on");
+  await expect(line).toHaveText("Too bright");
+  await setBright("off");
+  await expect(line).toHaveText("Auto-on");
   expect(await api("/api/states/light.hallway_light")).toEqual(before);
 });
 
