@@ -1,12 +1,12 @@
 # MoLight Cards
 
-A dashboard row for the lights of [MoLight](https://github.com/jharris4/molight), a custom integration for Home Assistant. It shows what a light is doing, with a live countdown, or why it last turned on or off.
+A dashboard row and a tile card feature for the lights of [MoLight](https://github.com/jharris4/molight), a custom integration for Home Assistant. They show what a light is doing, with a live countdown, or why it last turned on or off.
 
 <img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/entity-row.png" width="404" alt="An entities card with five lights. Kitchen: Off in 12 min, 80%, with a +30m button. Reading Lamp: Occupied until 7:55 PM, 40%, with a +30m button. String Lights: On until 11:30 PM, 100%. Hallway: Auto-on. Garden: On at 8:00 PM.">
 
-**This is an early version.** It is one entity row so far, and its wording and options can still change.
+**This is an early version.** It is an entity row and a tile card feature so far, and their wording and options can still change.
 
-The row looks like Home Assistant's own light row: icon, name, toggle, and a tap for more info. It adds a second line and puts the brightness beside the toggle.
+The row looks like Home Assistant's own light row: icon, name, toggle, and a tap for more info. It adds a second line and puts the brightness beside the toggle. The feature puts the same line under a [tile card](#in-a-tile-card).
 
 ## Install
 
@@ -28,7 +28,7 @@ resources:
 
 After an update, change the `?v=` to the new version and run the `lovelace.reload_resources` action. Otherwise browsers can keep the old file for up to 31 days.
 
-## Use
+## In an entities card
 
 Add the row to an entities card:
 
@@ -58,6 +58,34 @@ The button needs `info: status`. It shows in two cases:
 The usual row options work too, such as `name`, `icon` and `tap_action`.
 
 The row also takes a light or a switch that is not MoLight's. It then has no second line, unless it is unavailable.
+
+## In a tile card
+
+A dashboard built from sections uses tile cards. There the line and the button are a feature of the card:
+
+```yaml
+type: tile
+entity: light.kitchen
+features:
+  - type: custom:molight-card-feature
+    extend: 30
+```
+
+<img src="https://raw.githubusercontent.com/jharris4/lovelace-molight/main/images/card-feature.png" width="404" alt="Six tile cards for lights, each with a line under the name. Kitchen, 80%: Off in 12 min, with a +30m button. Reading Lamp, 40%: Occupied until 7:55 PM, on two lines, with a +30m button. String Lights, 100%: On until 11:30 PM. Hallway, off: Auto-on. Garden, off: On at 8:00 PM. Bathroom, off: Too bright.">
+
+In the card's editor it is **MoLight status** under **Features**, where its two options have a form. The editor offers it for a MoLight light only.
+
+| Option | Values | Default |
+|---|---|---|
+| `info` | `status` or `reason`, as for the row | `status` |
+| `extend` | Whole minutes, 1 to 1440, as for the row | no button |
+
+The line and the button are the row's, with these differences:
+
+- There is no `show_brightness`: the tile shows the brightness itself.
+- In a narrow tile, a long line beside the button takes two lines.
+- A light with nothing to say keeps an empty strip, so the card stays the same height. So does an unavailable light, as the tile already says "Unavailable".
+- A tap on the line does what a tap on the tile does.
 
 ## What the words mean
 
@@ -137,7 +165,7 @@ sort:
 - `npm run build` bundles `src/` into `dist/molight.js`, which is committed.
 - `npm run check` checks the types and `npm test` runs the unit tests.
 - `npm run test:browser` tests the built file in a temporary Home Assistant. It needs Docker.
-- `npm run screenshots` takes this README's pictures again, the same way. Run it after a change to the row's look or wording.
+- `npm run screenshots` takes this README's pictures again, the same way. Run it after a change to the look or wording of the row or the feature.
 
 ## License
 

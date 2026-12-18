@@ -51,6 +51,7 @@ const LIGHTS = [
     molight_state: "idle",
     turned_off_by: "false_detection",
     occupancy_sensor: "binary_sensor.bathroom_occupancy",
+    illuminance_sensor: "binary_sensor.bathroom_bright",
   },
   {
     id: "string_lights",
@@ -78,6 +79,7 @@ const LIGHTS = [
 test.use({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2, locale: "en-US" });
 
 test.beforeAll(async () => {
+  await api("/api/states/binary_sensor.bathroom_bright", { state: "on" });
   for (const { id, name, changed: _, state, ...attributes } of LIGHTS) {
     await api(`/api/states/light.${id}`, {
       state,
@@ -132,4 +134,24 @@ test("the reasons", async ({ page }) => {
     "Schedule started · 1h ago",
     "Schedule ended · 19h ago",
   ]);
+});
+
+test("the card feature", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await logIn(page);
+  await page.goto("/screenshots-page/tiles");
+  const section = page.locator("hui-section");
+  await expect(section.locator("molight-card-feature .line")).toHaveText([
+    "Off in 12 min",
+    "Occupied until 7:55 PM",
+    "On until 11:30 PM",
+    "Auto-on",
+    "On at 8:00 PM",
+    "Too bright",
+  ]);
+  await page.addStyleTag({
+    content: "html { --primary-background-color: transparent !important; background: none !important; }",
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await section.screenshot({ path: "/out/card-feature.png", animations: "disabled", omitBackground: true });
 });

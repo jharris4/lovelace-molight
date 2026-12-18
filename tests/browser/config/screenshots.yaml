@@ -42,3 +42,36 @@ views:
           - type: custom:molight-entity-row
             entity: light.garden
             info: reason
+  - title: Tiles
+    path: tiles
+    type: sections
+    max_columns: 1
+    sections:
+      - type: grid
+        cards:
+          - type: tile
+            entity: light.kitchen
+            features:
+              - type: custom:molight-card-feature
+                extend: 30
+          - type: tile
+            entity: light.reading_lamp
+            features:
+              - type: custom:molight-card-feature
+                extend: 30
+          - type: tile
+            entity: light.string_lights
+            features:
+              - type: custom:molight-card-feature
+          - type: tile
+            entity: light.hallway
+            features:
+              - type: custom:molight-card-feature
+          - type: tile
+            entity: light.garden
+            features:
+              - type: custom:molight-card-feature
+          - type: tile
+            entity: light.bathroom
+            features:
+              - type: custom:molight-card-feature

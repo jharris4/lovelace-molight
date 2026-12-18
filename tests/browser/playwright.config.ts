@@ -8,6 +8,8 @@ export default defineConfig({
   globalSetup: "./setup.ts",
   outputDir: "/out",
   reporter: "list",
+  // The test files share one Home Assistant and its made-up light.
+  workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   forbidOnly: true,
