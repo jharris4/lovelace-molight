@@ -39,8 +39,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # "minimum" is the release hacs.json declares.
-        ha: ["2026.12.2", minimum]
+        # "minimum" is the release hacs.json declares. "beta" is the next release while it is in
+        # beta, and the latest release otherwise, so the nightly run finds what it breaks early.
+        ha: ["2026.12.2", minimum, beta]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

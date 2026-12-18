@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The browser test against a temporary Home Assistant. Needs Docker, and npm ci and npm run build first.
 # With SCREENSHOTS set, it takes the README's pictures instead of testing.
-# HA_VERSION picks the Home Assistant release; "minimum" is the one hacs.json declares.
+# HA_VERSION picks the Home Assistant release; "minimum" is the one hacs.json declares, and "beta"
+# the next release while it is in beta.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -38,9 +39,14 @@ cp -R tests/browser/config "$RUN/config"
 mkdir "$RUN/config/www"
 cp dist/molight.js "$RUN/config/www/"
 
+IMAGE="ghcr.io/home-assistant/home-assistant:$HA_VERSION"
+# "beta" moves, so a copy from an earlier run can be an old release.
+if [ "$HA_VERSION" = beta ]; then
+    docker pull -q "$IMAGE" >/dev/null
+fi
+
 echo "Starting Home Assistant $HA_VERSION..."
-docker run -d --name "$NAME" -v "$RUN/config:/config" \
-    "ghcr.io/home-assistant/home-assistant:$HA_VERSION" >/dev/null
+docker run -d --name "$NAME" -v "$RUN/config:/config" "$IMAGE" >/dev/null
 docker run --rm --network "container:$NAME" -v "$PWD:/work:ro" -v "$OUT:/out" -w /work \
     -e SCREENSHOTS="${SCREENSHOTS:-}" \
     "mcr.microsoft.com/playwright:v$PLAYWRIGHT_VERSION-noble" bash -c '
