@@ -10,7 +10,7 @@ The row looks like Home Assistant's own light row: icon, name, toggle, and a tap
 
 ## Install
 
-You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times, the lines for a light outside its schedule's window, the reasons a light turned off and the button that adds time need the MoLight release after 2.2.0.
+You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times, the lines for a light outside its schedule's window, "Auto-on" for a light whose own system turns it on, the reasons a light turned off and the button that adds time need the MoLight release after 2.2.0.
 
 1. In Home Assistant, go to **Settings → Marketplace** and select **Add from link**. It asks you to connect GitHub if you have not yet.
 2. Enter `https://github.com/jharris4/lovelace-molight` and select **Add**.
@@ -112,7 +112,7 @@ The line and the button are the row's, with these differences:
 
 There is no second line for a light that is on with no timer, or for one that is off and only turns on by hand.
 
-You can always turn a light on yourself, whatever the line says. When a schedule and a bright room both keep a light off, the line is the schedule's. A light whose own system turns it on for occupancy, such as a Lutron dimmer in an occupancy group, ignores MoLight's schedule and illuminance sensor for that, so its line can say that it is kept off when it is not.
+You can always turn a light on yourself, whatever the line says. When a schedule and a bright room both keep a light off, the line is the schedule's. A light whose own system turns it on for occupancy, such as a Lutron dimmer in an occupancy group, says "Auto-on": its own system does not wait for MoLight's schedule or illuminance sensor. With "Its own system, then MoLight", the line says what MoLight does, and the light's own system may still turn it on.
 
 ### `info: reason`
 

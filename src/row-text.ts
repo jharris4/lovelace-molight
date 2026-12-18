@@ -203,6 +203,8 @@ function offLine(
     attributes.door_sensor ||
     Number(attributes.turn_on_trigger_count) > 0;
   if (!autoOn) return bright ? resumeLine(attributes, now) : { line: "" };
+  // The light's own system turns it on for occupancy and skips the schedule and illuminance gates.
+  if (attributes.occupancy_turn_on === "own_system") return { line: "Auto-on" };
   if (GATE_MODES.has(String(mode))) {
     if (schedule === "off") {
       if (nextChange === undefined) return { line: "Outside schedule" };

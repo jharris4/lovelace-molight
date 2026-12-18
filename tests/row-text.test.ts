@@ -373,6 +373,45 @@ describe("info: status, light off that cannot turn on by itself", () => {
     });
   });
 
+  describe("a light whose own system turns it on for occupancy", () => {
+    const own = { occupancy_turn_on: "own_system" };
+    const blocked: [string, Attributes, string | undefined, string][] = [
+      ["a bright room", lit, "on", "Too bright"],
+      ["outside its window", gate, undefined, "Auto-on from 8:00 PM"],
+      [
+        "outside its window, no next change",
+        { ...gate, schedule_next_change: null },
+        undefined,
+        "Outside schedule",
+      ],
+      [
+        "a schedule that MoLight cannot read",
+        { ...gate, schedule_state: null },
+        undefined,
+        "Schedule unavailable",
+      ],
+    ];
+    for (const [name, attributes, illuminance, today] of blocked) {
+      test(`${name}: plain Auto-on`, () =>
+        assert.equal(line({ ...attributes, ...own }, illuminance), "Auto-on"));
+      for (const occupancy_turn_on of ["own_system_then_molight", "molight", null, undefined]) {
+        test(`${name}, with ${occupancy_turn_on}: ${today}`, () =>
+          assert.equal(line({ ...attributes, occupancy_turn_on }, illuminance), today));
+      }
+    }
+    test("needs no refresh, even with a window that opens another day", () =>
+      assert.deepEqual(
+        off({ ...gate, ...own, schedule_next_change: "2026-12-16T20:00:00-05:00" }),
+        { line: "Auto-on", brightness: "" },
+      ));
+    test("a follow-mode schedule still says when it turns the light on", () =>
+      assert.equal(line({ ...gate, ...own, schedule_mode: "follow" }), "On at 8:00 PM"));
+    test("with nothing that turns the light on, the setting changes nothing", () => {
+      const { occupancy_sensor: _, ...schedule } = gate;
+      assert.equal(line({ ...schedule, ...own }), "");
+    });
+  });
+
   test("info: reason ignores the gates", () =>
     assert.equal(
       show(
