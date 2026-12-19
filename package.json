@@ -14,7 +14,7 @@
     "screenshots": "SCREENSHOTS=1 bash tests/browser/run.sh"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "custom-card-helpers": "2.2.1",
     "esbuild": "0.28.2",
