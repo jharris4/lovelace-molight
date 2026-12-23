@@ -10,7 +10,7 @@ The row looks like Home Assistant's own light row: icon, name, toggle, and a tap
 
 ## Install
 
-You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times, the lines for a light outside its schedule's window, "Auto-on" for a light whose own system turns it on, the reasons a light turned off and the button that adds time need the MoLight release after 2.2.0.
+You need Home Assistant 2026.1.0 or newer and MoLight 2.2.0 or newer. The schedule times, the lines for a light outside its schedule's window, "Auto-on" for a light whose own system turns it on, the reasons a light turned off and the button that adds time need MoLight 2.3.0 or newer.
 
 1. In Home Assistant, go to **Settings → Marketplace** and select **Add from link**. It asks you to connect GitHub if you have not yet.
 2. Enter `https://github.com/jharris4/lovelace-molight` and select **Add**.
@@ -22,7 +22,7 @@ Both add the dashboard resource for you. If your resources are in YAML, add it y
 
 ```yaml
 resources:
-  - url: /local/community/lovelace-molight/molight.js?v=0.1.0
+  - url: /local/community/lovelace-molight/molight.js?v=0.2.0
     type: module
 ```
 
